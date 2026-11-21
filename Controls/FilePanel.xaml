@@ -1,0 +1,114 @@
+<UserControl x:Class="RemoteWorkbench.Controls.FilePanel"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ AllowDrop="True" PreviewDragOver="FileTabDragOver" PreviewDragLeave="FileTabDragLeave" PreviewDrop="FileTabDrop">
+ <UserControl.Resources>
+  <Style x:Key="FileTool" TargetType="Button" BasedOn="{StaticResource Ghost}">
+   <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
+   <Setter Property="FontSize" Value="14"/>
+   <Setter Property="Padding" Value="4,3"/>
+   <Setter Property="MinWidth" Value="25"/>
+  </Style>
+ </UserControl.Resources>
+ <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Stroke}" BorderThickness="1" CornerRadius="8">
+  <DockPanel>
+   <Border x:Name="FileTabStrip" DockPanel.Dock="Top" MinHeight="42" Padding="8,4" Background="{DynamicResource Raised}" CornerRadius="7,7,0,0" BorderBrush="{DynamicResource Stroke}" BorderThickness="0,0,0,1">
+    <DockPanel>
+     <Button x:Name="AddFileTabButton" DockPanel.Dock="Right" Content="＋" Click="NewFileTab" Style="{StaticResource Ghost}"
+             Margin="3,0,0,0" MinWidth="28" ToolTip="新建本地或服务器文件标签" AutomationProperties.Name="新建文件标签"/>
+     <ListBox x:Name="FileTabs" SelectionChanged="FileTabChanged" PreviewMouseLeftButtonDown="RememberFileTabDrag"
+              PreviewMouseMove="BeginFileTabDrag" PreviewMouseRightButtonUp="FileTabMenu"
+              ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Disabled"
+              AutomationProperties.Name="文件位置标签">
+      <ListBox.Resources>
+       <Style TargetType="ScrollBar">
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="Height" Value="7"/>
+        <Setter Property="Template">
+         <Setter.Value>
+          <ControlTemplate TargetType="ScrollBar">
+           <Track x:Name="PART_Track" Orientation="Horizontal" Margin="1,2,1,0">
+            <Track.DecreaseRepeatButton><RepeatButton Command="ScrollBar.PageLeftCommand" Focusable="False" Opacity="0"/></Track.DecreaseRepeatButton>
+            <Track.Thumb>
+             <Thumb>
+              <Thumb.Template>
+               <ControlTemplate TargetType="Thumb"><Border Background="{DynamicResource Stroke}" CornerRadius="2.5"/></ControlTemplate>
+              </Thumb.Template>
+             </Thumb>
+            </Track.Thumb>
+            <Track.IncreaseRepeatButton><RepeatButton Command="ScrollBar.PageRightCommand" Focusable="False" Opacity="0"/></Track.IncreaseRepeatButton>
+           </Track>
+          </ControlTemplate>
+         </Setter.Value>
+        </Setter>
+       </Style>
+      </ListBox.Resources>
+      <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+      <ListBox.ItemContainerStyle>
+       <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+        <Setter Property="Margin" Value="0,0,4,0"/><Setter Property="Padding" Value="8,0,2,0"/>
+       </Style>
+      </ListBox.ItemContainerStyle>
+      <ListBox.ItemTemplate>
+       <DataTemplate>
+        <StackPanel Orientation="Horizontal">
+         <TextBlock Text="{Binding Caption}" ToolTip="{Binding LocationHint}" TextTrimming="CharacterEllipsis" MaxWidth="174" Margin="0,0,4,0"/>
+         <Button Content="×" Tag="{Binding}" Style="{StaticResource Ghost}" Click="CloseFileTab" ToolTip="关闭文件标签" AutomationProperties.Name="关闭文件标签"/>
+        </StackPanel>
+       </DataTemplate>
+      </ListBox.ItemTemplate>
+     </ListBox>
+    </DockPanel>
+   </Border>
+   <StackPanel x:Name="FileActions" DockPanel.Dock="Top" Margin="8,8" Visibility="Collapsed">
+    <DockPanel>
+     <Button DockPanel.Dock="Left" Content="&#xE72B;" Click="GoBack" Style="{StaticResource FileTool}" AutomationProperties.Name="后退" ToolTip="后退"/>
+     <Button DockPanel.Dock="Left" Content="&#xE72A;" Click="GoForward" Style="{StaticResource FileTool}" AutomationProperties.Name="前进" ToolTip="前进"/>
+     <Button DockPanel.Dock="Left" Content="&#xE74A;" Click="GoUp" Style="{StaticResource FileTool}" AutomationProperties.Name="上一级" ToolTip="上一级"/>
+     <Button DockPanel.Dock="Right" Content="&#xE712;" Click="More" Style="{StaticResource FileTool}" AutomationProperties.Name="文件操作" ToolTip="文件操作"/>
+     <Button DockPanel.Dock="Right" Content="&#xE72C;" Click="Refresh" Style="{StaticResource FileTool}" AutomationProperties.Name="刷新" ToolTip="刷新"/>
+     <Button DockPanel.Dock="Right" Content="&#xE721;" Click="ToggleNameFilter" Style="{StaticResource FileTool}"
+             ToolTip="按名称筛选当前目录（Ctrl+F）" AutomationProperties.Name="筛选当前目录"/>
+     <TextBox x:Name="PathInput" KeyDown="EnterPath" AutomationProperties.Name="当前目录"/>
+    </DockPanel>
+    <DockPanel Margin="0,5,0,0">
+     <Button DockPanel.Dock="Right" x:Name="SendButton" Content="复制 →" Click="Send" Margin="5,0,0,0" ToolTip="复制选中文件到另一栏"/>
+     <Button DockPanel.Dock="Right" x:Name="PasteFileButton" Content="粘贴" Click="PasteFilesClick" Margin="5,0,0,0" ToolTip="粘贴文件到此目录（Ctrl+V）"/>
+     <Button DockPanel.Dock="Right" x:Name="SortButton" Content="排序" Click="OpenSortMenu" Margin="5,0,0,0" AutomationProperties.Name="文件排序"
+             AutomationProperties.ItemStatus="{Binding ToolTip, RelativeSource={RelativeSource Self}}"/>
+     <TextBlock x:Name="FileStatus" Text="点击＋新建文件标签" Style="{StaticResource MutedText}" FontSize="11"
+                TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+    </DockPanel>
+    <DockPanel x:Name="NameFilterRow" Margin="0,5,0,0" Visibility="Collapsed">
+     <TextBlock DockPanel.Dock="Left" Text="名称" VerticalAlignment="Center" Margin="0,0,7,0" Style="{StaticResource MutedText}"/>
+     <Button DockPanel.Dock="Right" Content="×" Click="ToggleNameFilter" Style="{StaticResource Ghost}" AutomationProperties.Name="关闭名称筛选"/>
+     <TextBox x:Name="NameFilter" TextChanged="NameFilterChanged" PreviewKeyDown="NameFilterKey" AutomationProperties.Name="按名称筛选"/>
+    </DockPanel>
+   </StackPanel>
+   <Grid>
+   <DataGrid x:Name="FileGrid" Visibility="Collapsed" SelectionMode="Extended" MouseDoubleClick="OpenOrTransferEntry" KeyDown="FileKey" Sorting="SortByColumn"
+      PreviewKeyDown="FileShortcut" PreviewMouseRightButtonUp="OpenFileContextMenu"
+      AllowDrop="True" DragOver="HandleDrag" Drop="HandleDrop" PreviewMouseLeftButtonDown="RememberDragStart" PreviewMouseMove="BeginDrag" AutomationProperties.Name="目录列表"
+      AutomationProperties.HelpText="选中单个文件，按空格或 F4 打开编辑窗口，双击文件传输。">
+    <DataGrid.Columns>
+     <DataGridTemplateColumn Header="名称" Width="1.4*" MinWidth="80" SortMemberPath="Name">
+      <DataGridTemplateColumn.CellTemplate>
+       <DataTemplate><DockPanel Margin="7,0,3,0"><TextBlock Text="{Binding Icon}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" Foreground="{DynamicResource Accent}" DockPanel.Dock="Left" Margin="0,0,6,0"/>
+       <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" TextTrimming="CharacterEllipsis"/></DockPanel></DataTemplate>
+      </DataGridTemplateColumn.CellTemplate>
+     </DataGridTemplateColumn>
+     <DataGridTextColumn Header="大小" Binding="{Binding SizeText}" SortMemberPath="Size" Width="67"/>
+     <DataGridTextColumn Header="修改时间" Binding="{Binding ModifiedText}" SortMemberPath="Modified" Width="112"/>
+     <DataGridTextColumn Header="权限" Binding="{Binding Permissions}" SortMemberPath="Permissions" Width="72" Visibility="Collapsed" x:Name="PermissionsColumn"/>
+    </DataGrid.Columns>
+   </DataGrid>
+   <StackPanel x:Name="FileEmpty" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16">
+    <TextBlock Text="&#xE8B7;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Foreground="{DynamicResource Accent}" HorizontalAlignment="Center" FontSize="34"/>
+    <TextBlock x:Name="FileEmptyTitle" Text="打开文件位置" FontWeight="SemiBold" FontSize="18" HorizontalAlignment="Center" Margin="0,12,0,4"/>
+    <TextBlock x:Name="FileEmptyHint" Text="浏览本地目录或已连接的服务器。" Style="{StaticResource MutedText}" TextAlignment="Center" TextWrapping="Wrap"/>
+    <Button x:Name="ReconnectFilesButton" Content="重新连接" Click="ReconnectFiles" Visibility="Collapsed" Padding="12,5" Margin="0,14,0,0" HorizontalAlignment="Center"/>
+    <Button Content="新建文件标签" Click="NewFileTab" Padding="12,5" Margin="0,8,0,0" HorizontalAlignment="Center"/>
+   </StackPanel>
+   </Grid>
+  </DockPanel>
+ </Border>
+</UserControl>

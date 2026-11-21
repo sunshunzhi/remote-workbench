@@ -1,0 +1,94 @@
+<Window x:Class="RemoteWorkbench.Controls.HostProfileWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Style="{StaticResource {x:Type Window}}" Background="{DynamicResource Surface}"
+        Width="520" MinWidth="400" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <Window.Resources>
+        <Style TargetType="Label">
+            <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}"/>
+            <Setter Property="Padding" Value="0,0,0,4"/>
+            <Setter Property="Margin" Value="0,10,0,0"/>
+        </Style>
+    </Window.Resources>
+    <DockPanel Margin="22,12,22,18">
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Content="取消" MinWidth="76" IsCancel="True"/>
+            <Button x:Name="SaveButton" Content="保存" MinWidth="76" Margin="8,0,0,0"
+                    Style="{StaticResource Primary}" IsDefault="True" Click="Save"/>
+        </StackPanel>
+        <TextBlock DockPanel.Dock="Bottom" x:Name="ErrorText" Foreground="{DynamicResource Warn}"
+                   TextWrapping="Wrap" Visibility="Collapsed" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite"/>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="3*"/>
+                    <ColumnDefinition Width="16"/>
+                    <ColumnDefinition Width="2*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <StackPanel>
+                    <Label Content="连接名称" Target="{Binding ElementName=ProfileName}"/>
+                    <TextBox x:Name="ProfileName"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <Label Content="分组" Target="{Binding ElementName=GroupName}"/>
+                    <TextBox x:Name="GroupName"/>
+                </StackPanel>
+                <StackPanel Grid.Row="1">
+                    <Label Content="主机名或 IP" Target="{Binding ElementName=Address}"/>
+                    <TextBox x:Name="Address"/>
+                </StackPanel>
+                <StackPanel Grid.Row="1" Grid.Column="2">
+                    <Label Content="SSH 端口" Target="{Binding ElementName=Port}"/>
+                    <TextBox x:Name="Port"/>
+                </StackPanel>
+                <StackPanel Grid.Row="2">
+                    <Label Content="用户名" Target="{Binding ElementName=Username}"/>
+                    <TextBox x:Name="Username"/>
+                </StackPanel>
+                <StackPanel Grid.Row="2" Grid.Column="2">
+                    <Label Content="认证方式" Target="{Binding ElementName=Authentication}"/>
+                    <ComboBox x:Name="Authentication">
+                        <ComboBoxItem Content="密码"/>
+                        <ComboBoxItem Content="OpenSSH 私钥"/>
+                    </ComboBox>
+                </StackPanel>
+                <StackPanel x:Name="KeyRow" Grid.Row="3" Grid.ColumnSpan="3">
+                    <Label Content="私钥文件" Target="{Binding ElementName=KeyPath}"/>
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="选择私钥…" Margin="8,0,0,0" Click="BrowseKey"/>
+                        <TextBox x:Name="KeyPath"/>
+                    </DockPanel>
+                </StackPanel>
+                <StackPanel Grid.Row="4" Grid.ColumnSpan="3">
+                    <Label x:Name="SecretLabel" Target="{Binding ElementName=Secret}"/>
+                    <PasswordBox x:Name="Secret"/>
+                    <CheckBox x:Name="Remember" Content="在本机加密保存凭据" Margin="0,8,0,0"/>
+                    <CheckBox x:Name="ReusePassword" Content="更换主机、端口或账号时也沿用原密码"
+                              ToolTip="勾选后，副本可用原密码登录新的地址或账号。" Margin="0,6,0,0"/>
+                </StackPanel>
+                <StackPanel Grid.Row="5" Grid.ColumnSpan="3">
+                    <Label Content="初始远程目录" Target="{Binding ElementName=StartPath}"/>
+                    <TextBox x:Name="StartPath"/>
+                </StackPanel>
+                <StackPanel Grid.Row="6">
+                    <Label Content="连接超时（秒）" Target="{Binding ElementName=Timeout}"/>
+                    <TextBox x:Name="Timeout"/>
+                </StackPanel>
+                <StackPanel Grid.Row="6" Grid.Column="2">
+                    <Label Content="保活间隔（秒）" Target="{Binding ElementName=KeepAlive}"/>
+                    <TextBox x:Name="KeepAlive"/>
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

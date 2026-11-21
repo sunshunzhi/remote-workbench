@@ -1,0 +1,31 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="Remote Workbench" Manufacturer="Remote Workbench" Version="$(var.ProductVersion)"
+           UpgradeCode="1BC29A23-9679-42BB-BC60-0E52A80EEB1A" Scope="perUser">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Remote Workbench is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="UserPrograms" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="Remote Workbench" />
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="WorkbenchMenuFolder" Name="Remote Workbench">
+        <Component Id="StartMenuShortcut" Guid="0F9BABE4-D1C9-43C6-AA16-ADB61922BED4">
+          <Shortcut Id="LaunchWorkbench" Name="Remote Workbench" Description="SSH and SFTP workspace"
+                    Target="[INSTALLFOLDER]RemoteWorkbench.exe" WorkingDirectory="INSTALLFOLDER" />
+          <RemoveFolder Id="RemoveWorkbenchMenuFolder" On="uninstall" />
+          <RegistryValue Root="HKCU" Key="Software\RemoteWorkbench\Installer" Name="Shortcut" Type="integer" Value="1" KeyPath="yes" />
+        </Component>
+      </Directory>
+    </StandardDirectory>
+    <Feature Id="Core" Title="Remote Workbench">
+      <ComponentGroupRef Id="PublishedFiles" />
+      <ComponentRef Id="StartMenuShortcut" />
+    </Feature>
+  </Package>
+  <Fragment>
+    <ComponentGroup Id="PublishedFiles" Directory="INSTALLFOLDER">
+      <Files Include="$(var.PublishDir)\**" />
+    </ComponentGroup>
+  </Fragment>
+</Wix>

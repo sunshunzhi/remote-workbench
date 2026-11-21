@@ -1,0 +1,33 @@
+<Window x:Class="RemoteWorkbench.Controls.TransferHistoryWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Style="{StaticResource {x:Type Window}}" Title="最近传输" Width="940" Height="560" MinWidth="560" MinHeight="380" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+ <DockPanel Margin="16">
+  <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+   <Button x:Name="RefreshButton" Content="刷新" DockPanel.Dock="Right" Click="Refresh" Margin="8,0,0,0"/>
+   <TextBlock Text="搜索" VerticalAlignment="Center" Margin="0,0,8,0"/>
+   <TextBox x:Name="Filter" AutomationProperties.Name="搜索传输记录" ToolTip="按文件名、路径或处理结果搜索" TextChanged="FilterChanged"/>
+  </DockPanel>
+  <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+   <Button DockPanel.Dock="Right" Content="关闭" IsCancel="True"/>
+   <TextBlock x:Name="Summary" VerticalAlignment="Center" Style="{StaticResource MutedText}"/>
+  </DockPanel>
+  <Grid DockPanel.Dock="Bottom" x:Name="Details" DataContext="{Binding SelectedItem, ElementName=Entries}" Visibility="Collapsed" Margin="0,12,0,0">
+   <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+   <TextBlock Text="来源" VerticalAlignment="Center" Margin="0,0,10,4"/>
+   <TextBox Grid.Column="1" Text="{Binding Source, Mode=OneWay}" IsReadOnly="True" Margin="0,0,0,4" AutomationProperties.Name="完整来源路径"/>
+   <TextBlock Grid.Row="1" Text="目标" VerticalAlignment="Center" Margin="0,0,10,0"/>
+   <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Target, Mode=OneWay}" IsReadOnly="True" AutomationProperties.Name="完整目标路径"/>
+   <TextBox x:Name="DetailText" Grid.Row="2" Grid.ColumnSpan="2" Text="{Binding Detail, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap"
+    VerticalScrollBarVisibility="Auto" MaxHeight="72" Margin="0,5,0,0" AutomationProperties.Name="处理详情"/>
+  </Grid>
+  <DataGrid x:Name="Entries" IsReadOnly="True" AutoGenerateColumns="False" SelectionMode="Single" SelectionChanged="RowChanged" AutomationProperties.Name="最近传输记录">
+   <DataGrid.Columns>
+    <DataGridTextColumn Header="时间" Binding="{Binding LocalTime}" Width="148"/>
+    <DataGridTextColumn Header="名称" Binding="{Binding Name}" Width="1.1*"/>
+    <DataGridTextColumn Header="处理结果" Binding="{Binding Action}" Width="84"/>
+    <DataGridTextColumn Header="来源" Binding="{Binding Source}" Width="*"/>
+    <DataGridTextColumn Header="目标" Binding="{Binding Target}" Width="1.3*"/>
+   </DataGrid.Columns>
+  </DataGrid>
+ </DockPanel>
+</Window>

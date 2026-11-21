@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none';">
+  <link rel="stylesheet" href="vendor/xterm.css">
+  <link rel="stylesheet" href="terminal.css">
+  <script defer src="vendor/xterm.js"></script>
+  <script defer src="vendor/addon-fit.js"></script>
+  <script defer src="vendor/addon-search.js"></script>
+  <script defer src="terminal.js"></script>
+  <title>SSH 终端</title>
+</head>
+<body>
+  <main id="workspace" aria-label="SSH 终端"></main>
+  <div id="clipboard-menu" role="menu" aria-label="终端剪贴板" hidden>
+    <button id="clipboard-copy" type="button" role="menuitem" tabindex="-1"><span>复制</span><kbd>Ctrl+C</kbd></button>
+    <button id="clipboard-paste" type="button" role="menuitem" tabindex="-1"><span>粘贴</span><kbd>Ctrl+V</kbd></button>
+  </div>
+</body>
+</html>

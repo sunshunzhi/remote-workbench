@@ -1,0 +1,25 @@
+<Window x:Class="RemoteWorkbench.Controls.DirectoryCompareWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Style="{StaticResource {x:Type Window}}" Title="左右目录对比" Width="950" Height="550" MinWidth="540" MinHeight="320" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+ <DockPanel Margin="16">
+  <StackPanel DockPanel.Dock="Top">
+   <TextBlock x:Name="LeftPath" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+   <TextBlock x:Name="RightPath" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+   <TextBlock Text="按完整名称、大小和修改时间对比当前层，包含隐藏项目。" Style="{StaticResource MutedText}" Margin="0,6"/>
+   <CheckBox x:Name="DifferencesOnly" Content="只看差异" IsChecked="True" Click="FilterChanged" Margin="0,0,0,8"/>
+  </StackPanel>
+  <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+   <Button DockPanel.Dock="Right" Content="关闭" IsCancel="True" Margin="6,0,0,0"/>
+   <Button x:Name="ToLeft" DockPanel.Dock="Right" Content="复制到左栏" IsEnabled="False" Click="CopyLeft" Margin="6,0,0,0"/>
+   <Button x:Name="ToRight" DockPanel.Dock="Right" Content="复制到右栏" IsEnabled="False" Click="CopyRight"/>
+   <TextBlock x:Name="Summary" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,6,0"/>
+  </DockPanel>
+  <DataGrid x:Name="Entries" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Extended" SelectionChanged="SelectionChangedInGrid" AutomationProperties.Name="左右目录对比结果">
+   <DataGrid.Columns>
+    <DataGridTextColumn Header="名称" Binding="{Binding Name}" Width="1.15*"/>
+    <DataGridTextColumn Header="状态" Binding="{Binding Status}" Width="108"/>
+    <DataGridTextColumn Header="左侧" Binding="{Binding LeftInfo}" Width="*"/>
+    <DataGridTextColumn Header="右侧" Binding="{Binding RightInfo}" Width="*"/>
+   </DataGrid.Columns>
+  </DataGrid>
+ </DockPanel>
+</Window>

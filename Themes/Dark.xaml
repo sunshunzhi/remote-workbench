@@ -1,0 +1,18 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+ <SolidColorBrush x:Key="BackgroundBrush" Color="#1B1E25"/>
+ <SolidColorBrush x:Key="Surface" Color="#1E2129"/>
+ <SolidColorBrush x:Key="Raised" Color="#282C36"/>
+ <SolidColorBrush x:Key="Stroke" Color="#3A3F4B"/>
+ <SolidColorBrush x:Key="ForegroundBrush" Color="#F1F2F6"/>
+ <SolidColorBrush x:Key="Muted" Color="#ACB0BF"/>
+ <SolidColorBrush x:Key="Accent" Color="#A3AFFF"/>
+ <SolidColorBrush x:Key="AccentInk" Color="#181C32"/>
+ <SolidColorBrush x:Key="Selected" Color="#323951"/>
+ <SolidColorBrush x:Key="Warn" Color="#EDC48D"/>
+ <SolidColorBrush x:Key="Danger" Color="#FF9FA7"/>
+ <SolidColorBrush x:Key="RowAlternate" Color="#1F222A"/>
+ <SolidColorBrush x:Key="RowGrid" Color="#313641"/>
+ <SolidColorBrush x:Key="MenuSurface" Color="#252831"/>
+ <SolidColorBrush x:Key="TerminalBackground" Color="#111319"/>
+ <SolidColorBrush x:Key="StatusOnline" Color="#75C6A2"/>
+</ResourceDictionary>

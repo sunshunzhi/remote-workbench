@@ -1,0 +1,31 @@
+:root {
+  --terminal-background: #111319; --scrollbar-thumb: #474D5D;
+  --menu-background: #252831; --menu-border: #3A3F4B; --menu-text: #F1F2F6;
+  --menu-muted: #ACB0BF; --menu-selected: #323951;
+}
+:root[data-theme="light"] {
+  --terminal-background: #FFFFFF; --scrollbar-thumb: #C6CAD6;
+  --menu-background: #fff; --menu-border: #D8DCE5; --menu-text: #20232E;
+  --menu-muted: #606778; --menu-selected: #E9ECFF;
+}
+html, body, #workspace { width: 100%; height: 100%; margin: 0; overflow: hidden; background: var(--terminal-background); }
+.pane { position: absolute; inset: 12px 16px; display: none; }
+.pane.active { display: block; }
+.xterm-viewport { scrollbar-color: var(--scrollbar-thumb) var(--terminal-background); }
+
+#clipboard-menu {
+  position: fixed; z-index: 10; min-width: 150px; padding: 4px;
+  background: var(--menu-background); border: 1px solid var(--menu-border);
+  border-radius: 7px; box-shadow: 0 4px 14px #0003; color: var(--menu-text);
+  font: 13px "Microsoft YaHei UI", "Segoe UI", sans-serif;
+}
+#clipboard-menu button {
+  display: flex; align-items: center; justify-content: space-between; gap: 20px;
+  width: 100%; padding: 7px 9px; border: 0; border-radius: 4px;
+  color: inherit; background: transparent; font: inherit; cursor: pointer;
+}
+#clipboard-menu button:focus-visible, #clipboard-menu button:hover:not(:disabled) {
+  background: var(--menu-selected); outline: none;
+}
+#clipboard-menu button:disabled { opacity: .5; cursor: default; }
+#clipboard-menu kbd { color: var(--menu-muted); font: inherit; font-size: 11px; }
