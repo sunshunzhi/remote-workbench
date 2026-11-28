@@ -4,6 +4,22 @@ public enum CollisionRule { Skip, Replace, KeepBoth, Ask }
 
 public sealed record TransferConflict(FileEntry Source, FileEntry Target, bool CanReplace);
 
+internal sealed class BatchCollisionChoices
+{
+    private CollisionRule? _file;
+    private CollisionRule? _directory;
+
+    public CollisionRule? Find(TransferConflict conflict) =>
+        conflict.CanReplace ? (conflict.Source.Directory ? _directory : _file) : null;
+
+    public void Remember(TransferConflict conflict, CollisionRule rule)
+    {
+        if (!conflict.CanReplace) return;
+        if (conflict.Source.Directory) _directory = rule;
+        else _file = rule;
+    }
+}
+
 public sealed record TransferEndpoint(Guid? HostId, string HostLabel, string Directory, string? Identity = null, string? SessionKey = null)
 {
     internal bool SharesFileSystem(TransferEndpoint other) => Identity is not null && other.Identity is not null
@@ -20,6 +36,6 @@ public sealed record TransferPartial(Guid Id, string Parent, string DestinationN
 }
 public sealed record TransferRecord(TransferPlan Plan, string State, string Detail, DateTimeOffset Timestamp,
     Dictionary<string, TransferReceipt>? Receipts = null, Dictionary<string, TransferPartial>? Partials = null);
-public sealed record TransferProgress(double Percent, string Speed, string Remaining, string Current);
+public sealed record TransferProgress(double Percent, string Speed, string Remaining, string Current, int? ScanCount = null);
 public sealed record TransferResult(int Copied, int Skipped, int Failed, string Details, int Warnings = 0, int TimeWarnings = 0);
 

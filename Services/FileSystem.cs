@@ -61,7 +61,7 @@ public sealed class FileSystem(SftpClient? remote = null)
         return "/" + string.Join('/', parts);
     }
 
-    public async Task<IReadOnlyList<FileEntry>> ListAsync(string path, CancellationToken ct)
+    public async Task<IReadOnlyList<FileEntry>> ListAsync(string path, CancellationToken ct, Action<string>? entryListed = null)
     {
         if (remote is null)
         {
@@ -70,6 +70,7 @@ public sealed class FileSystem(SftpClient? remote = null)
                 {
                     ct.ThrowIfCancellationRequested();
                     var link = item.Attributes.HasFlag(FileAttributes.ReparsePoint);
+                    entryListed?.Invoke(path);
                     return new FileEntry(item.Name, item.FullName, item.Attributes.HasFlag(FileAttributes.Directory),
                         link, item is FileInfo file && !link ? file.Length : 0, item.LastWriteTimeUtc, Hidden: item.Attributes.HasFlag(FileAttributes.Hidden));
                 }).ToList(), ct).ConfigureAwait(false);
@@ -84,6 +85,7 @@ public sealed class FileSystem(SftpClient? remote = null)
                 a.GroupCanRead ? "r" : "-", a.GroupCanWrite ? "w" : "-", a.GroupCanExecute ? "x" : "-",
                 a.OthersCanRead ? "r" : "-", a.OthersCanWrite ? "w" : "-", a.OthersCanExecute ? "x" : "-");
             entries.Add(RemoteEntry(item, permissions));
+            entryListed?.Invoke(path);
         }
         return entries;
     }
@@ -189,11 +191,16 @@ public sealed class FileSystem(SftpClient? remote = null)
         return Task.CompletedTask;
     }
 
-    internal async Task<string?> ReplaceEditedTextAsync(string path, byte[] expected, byte[] replacement, CancellationToken ct)
+    internal async Task<string?> SaveEditedTextAsync(string path, byte[]? expected, byte[] replacement, CancellationToken ct)
     {
-        async Task<FileEntry> CheckEntryAsync()
+        async Task<FileEntry?> CheckEntryAsync()
         {
             var entry = await FindAsync(path, ct);
+            if (expected is null)
+            {
+                if (entry is not null) throw new EditConflictException("此名称已被占用。请核对现有文件或将草稿另存到本地。");
+                return null;
+            }
             if (entry is not { Directory: false, Link: false, Special: false } || entry.Size != expected.Length)
                 throw new EditConflictException("原文件已变化。可对比当前版本或将草稿另存到本地。");
             return entry;
@@ -204,13 +211,13 @@ public sealed class FileSystem(SftpClient? remote = null)
         var staged = false;
         try
         {
-            await using (var output = remote is null
+            await using (var output = remote is null && expected is not null
                 ? new FileInfo(temp).Create(FileMode.CreateNew, FileSystemRights.Read | FileSystemRights.Write, FileShare.None,
                     65536, FileOptions.Asynchronous, new FileInfo(path).GetAccessControl())
                 : await CreateFileAsync(temp, ct))
             {
                 staged = true;
-                if (remote is not null) await ApplyEditPermissionsAsync(path, temp, ct);
+                if (remote is not null && expected is not null) await ApplyEditPermissionsAsync(path, temp, ct);
                 await output.WriteAsync(replacement, ct);
                 await output.FlushAsync(ct);
             }
@@ -218,15 +225,26 @@ public sealed class FileSystem(SftpClient? remote = null)
                 ready.Size != replacement.Length) throw new IOException("临时文件校验失败。");
             var original = await CheckEntryAsync();
             // Reopen the current path without truncation to verify both write access and content.
-            await using (Stream current = remote is null
-                ? new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.Read)
-                : await remote.OpenAsync(path, FileMode.Open, FileAccess.ReadWrite, ct))
+            if (expected is not null)
             {
+                await using Stream current = remote is null
+                    ? new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.Read)
+                    : await remote.OpenAsync(path, FileMode.Open, FileAccess.ReadWrite, ct);
                 await VerifyOriginalAsync(current, expected, ct);
             }
-            var warning = await CommitStagedFileAsync(temp, path, original, ct, expected);
-            staged = false;
-            return warning;
+            try
+            {
+                var warning = await CommitStagedFileAsync(temp, path, original, ct, expected);
+                staged = false;
+                return warning;
+            }
+            catch (Exception ex) when (expected is null && !ct.IsCancellationRequested &&
+                ex is (IOException or SshException or UnauthorizedAccessException))
+            {
+                // Only diagnose a collision if our draft is still staged.
+                if (await FindAsync(temp, ct) is { IsRegularFile: true }) await CheckEntryAsync();
+                throw;
+            }
         }
         finally
         {

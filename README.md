@@ -26,7 +26,9 @@
 
 ## 快速开始
 
-在 Windows 11 x64 上准备 Git、.NET 10 SDK、Node.js（含 npm）和 Microsoft Edge WebView2 Evergreen Runtime。终端使用 WebView2 显示，首次构建前需要先准备 xterm.js 资源。
+**直接使用**　从 [GitHub Releases 下载 Windows x64 版](https://github.com/sunshunzhi/remote-workbench/releases/latest)。选择 MSI 安装包，或将便携 ZIP 完整解压后运行 `RemoteWorkbench.exe`。SSH 终端需要 Microsoft Edge WebView2 Evergreen Runtime。
+
+**从源码运行**　在 Windows 11 x64 上准备 Git、.NET 10 SDK、Node.js（含 npm）及 WebView2，然后执行以下命令。
 
 ```powershell
 git clone https://github.com/sunshunzhi/remote-workbench.git

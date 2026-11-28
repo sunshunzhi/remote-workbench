@@ -27,6 +27,9 @@ internal static class DirectoryTransferChecks
         var job = await JobAsync("/mixed-tree");
         var reports = new List<TransferProgress>();
         var first = await Run(job, new Callback<TransferProgress>(reports.Add));
+        LocalChecks.Check(reports[0] is { ScanCount: 1, Percent: 0 } && reports[0].Current == "/mixed-tree" &&
+            reports.Any(p => p.Current == "扫描完成 · 共 5 项" && p.ScanCount is null) &&
+            reports[^1] is { ScanCount: null, Percent: 100 }, "Directory scanning reports discovered entries before byte progress");
         LocalChecks.Check(first.Copied == 1 && first.Failed == 1 && first.Skipped == 1 &&
             File.ReadAllText(Path.Combine(destination, "readable", "正常.txt")) == "complete" &&
             !Directory.Exists(Path.Combine(destination, "denied")) && first.Details.Contains("失败  mixed-tree/denied"),

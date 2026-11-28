@@ -289,7 +289,21 @@
       <DataGridTextColumn Header="大小" Binding="{Binding Size}" Width="76"/>
       <DataGridTemplateColumn Header="进度" Width="124">
        <DataGridTemplateColumn.CellTemplate>
-        <DataTemplate><DockPanel Margin="6,0"><TextBlock DockPanel.Dock="Right" Text="{Binding Percent, StringFormat={}{0:0}%}" Margin="7,0,0,0"/><ProgressBar Value="{Binding Percent}"/></DockPanel></DataTemplate>
+        <DataTemplate>
+         <Grid Margin="6,0" ToolTip="{Binding Current}">
+          <DockPanel x:Name="CopyProgress" Visibility="Collapsed">
+           <TextBlock DockPanel.Dock="Right" Text="{Binding Percent, StringFormat={}{0:0}%}" Margin="7,0,0,0"/>
+           <ProgressBar Value="{Binding Percent}"/>
+          </DockPanel>
+          <TextBlock x:Name="ScanProgress" Text="{Binding ScanCount, StringFormat='扫描 · {0:N0} 项'}" TextTrimming="CharacterEllipsis"/>
+         </Grid>
+         <DataTemplate.Triggers>
+          <DataTrigger Binding="{Binding ScanCount}" Value="{x:Null}">
+           <Setter TargetName="ScanProgress" Property="Visibility" Value="Collapsed"/>
+           <Setter TargetName="CopyProgress" Property="Visibility" Value="Visible"/>
+          </DataTrigger>
+         </DataTemplate.Triggers>
+        </DataTemplate>
        </DataGridTemplateColumn.CellTemplate>
       </DataGridTemplateColumn>
       <DataGridTextColumn Header="速度" Binding="{Binding Speed}" Width="96"/>

@@ -7,6 +7,7 @@ namespace RemoteWorkbench.Services;
 public sealed class TransferJob(TransferPlan plan) : INotifyPropertyChanged
 {
     public TransferPlan Plan { get; } = plan;
+    internal BatchCollisionChoices CollisionChoices { get; set; } = new();
     public ConcurrentDictionary<string, TransferReceipt> Receipts { get; init; } = new(StringComparer.Ordinal);
     public ConcurrentDictionary<string, TransferPartial> Partials { get; init; } = new(StringComparer.Ordinal);
     public string Name => Plan.Entry.Name;
@@ -19,6 +20,7 @@ public sealed class TransferJob(TransferPlan plan) : INotifyPropertyChanged
     public string State { get => _state; set => Set(ref _state, value); }
     public string Detail { get => _detail; set => Set(ref _detail, value); }
     public double Percent { get => _percent; set => Set(ref _percent, value); }
+    public int? ScanCount { get => _scanCount; set => Set(ref _scanCount, value); }
     public string Speed { get => _speed; set => Set(ref _speed, value); }
     public string Remaining { get => _remaining; set => Set(ref _remaining, value); }
     public string Current { get => _current; set => Set(ref _current, value); }
@@ -27,6 +29,7 @@ public sealed class TransferJob(TransferPlan plan) : INotifyPropertyChanged
     private string _state = TransferStates.Queued;
     private string _detail = "";
     private double _percent;
+    private int? _scanCount;
     private string _speed = "—";
     private string _remaining = "—";
     private string _current = "";

@@ -194,6 +194,25 @@ internal static class WindowChecks
         LocalChecks.Check(empty.Text.Length == 0 && empty.Visibility == Visibility.Visible,
             "Direct edit opens an empty file as an editable document");
         direct.Close();
+
+        var newPath = place.Files.Join(place.Files.Parent(file.Path), "empty-draft.txt");
+        FilePreviewWindow NewDraft()
+        {
+            var draft = new FilePreviewWindow(owner, place, new("empty-draft.txt", newPath, false, false, 0, default), createNew: true);
+            new WindowInteropHelper(draft).EnsureHandle();
+            draft.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));
+            return draft;
+        }
+        NewDraft().Close();
+        LocalChecks.Check(!File.Exists(newPath), "Closing an untouched new document leaves no file");
+        var newWindow = NewDraft();
+        var saveEmpty = (Button)newWindow.FindName("SaveButton");
+        LocalChecks.Check(saveEmpty.IsEnabled, "The unified editor can save a new empty text file");
+        saveEmpty.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        while (((TextBox)newWindow.FindName("TextView")).IsReadOnly) await Task.Delay(10, timeout.Token);
+        LocalChecks.Check(newWindow.WasSaved && new FileInfo(newPath).Length == 0 && !saveEmpty.IsEnabled,
+            "The first explicit save creates the empty file and clears the pending-save state");
+        newWindow.Close();
     }
 
     private static async Task CheckDirectoryCompareAsync(Window owner, DirectoryInfo root, FileSystem fs)

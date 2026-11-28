@@ -7,6 +7,7 @@ internal static class PreviewChecks
     internal static async Task RunAsync(DirectoryInfo folder)
     {
         var files = new FileSystem();
+        await NewTextFileAsync(files, folder.FullName, default);
         async Task<FilePreview> Preview(string name, bool allowEdit = false)
         {
             var path = Path.Combine(folder.FullName, name);
@@ -75,5 +76,33 @@ internal static class PreviewChecks
         var large = await Preview("service.log.1", true);
         LocalChecks.Check(large is { Editor: null, Tail: true, Text: "最后一行" },
             "The unified open path keeps a large log bounded and read-only");
+    }
+
+    internal static async Task NewTextFileAsync(FileSystem files, string directory, CancellationToken ct)
+    {
+        var path = files.Join(directory, "新建.txt");
+        var draft = TextFileEdit.CreateDraft(files, path);
+        LocalChecks.Check(await files.FindAsync(path, ct) is null, "Opening a new draft leaves the destination untouched");
+        await draft.SaveAsync("", ct);
+        LocalChecks.Check(await files.FindAsync(path, ct) is { Size: 0 }, "Saving an untouched draft creates an empty file");
+        await draft.SaveAsync("第二行\r\n", ct);
+        await using (var input = await files.OpenReadAsync(path, ct))
+        {
+            using var bytes = new MemoryStream();
+            await input.CopyToAsync(bytes, ct);
+            var newline = files.IsRemote ? "\n" : Environment.NewLine;
+            LocalChecks.Check(bytes.ToArray().SequenceEqual(Encoding.UTF8.GetBytes("第二行" + newline)),
+                "Subsequent saves use UTF-8 without BOM and the destination newline convention");
+        }
+        var otherDraft = TextFileEdit.CreateDraft(files, files.Join(directory, "race.txt"));
+        var winner = TextFileEdit.CreateDraft(files, files.Join(directory, "race.txt"));
+        await winner.SaveAsync("first writer", ct);
+        try { await otherDraft.SaveAsync("second writer", ct); throw new Exception("Expected new-file conflict"); }
+        catch (EditConflictException)
+        {
+            var actual = await TextFileEdit.OpenAsync(files, files.Join(directory, "race.txt"), ct);
+            LocalChecks.Check(actual.Text == "first writer" && !(await files.ListAsync(directory, ct)).Any(f => f.Name.EndsWith(".part")),
+                "A competing first save preserves the winning file and cleans up staging");
+        }
     }
 }

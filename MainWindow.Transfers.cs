@@ -110,10 +110,11 @@ public partial class MainWindow
         }
 
         var skipped = new List<TransferHistoryEntry>();
+        var choices = new BatchCollisionChoices();
         foreach (var item in entries)
         {
             var plan = new TransferPlan(Guid.NewGuid(), source, target, item, CollisionRule.Ask);
-            var job = new TransferJob(plan);
+            var job = new TransferJob(plan) { CollisionChoices = choices };
             if (item.TransferSkipReason is { } reason)
             {
                 job.State = TransferStates.Skipped;
@@ -216,6 +217,7 @@ public partial class MainWindow
             if (job.State != TransferStates.Running || cancel.IsCancellationRequested ||
                 !_running.TryGetValue(job.Plan.Id, out var run) || run.Cancellation != cancel) return;
             job.Percent = value.Percent;
+            job.ScanCount = value.ScanCount;
             job.Speed = value.Speed;
             job.Remaining = value.Remaining;
             job.Current = value.Current;
@@ -243,6 +245,7 @@ public partial class MainWindow
         }
         finally
         {
+            job.ScanCount = null;
             job.Speed = "—";
             job.Remaining = "—";
             job.Timestamp = DateTimeOffset.Now;
@@ -275,7 +278,7 @@ public partial class MainWindow
         try
         {
             return await _engine.RunAsync(job.Plan, access.Source, access.Target, progress, ct, pause,
-                job.Receipts, job.Partials, () => _closing, (conflict, token) => AskCollisionAsync(job.Plan, conflict, token), history.Add);
+                job.Receipts, job.Partials, () => _closing, (conflict, token) => AskCollisionAsync(job, conflict, token), history.Add);
         }
         catch (Exception ex)
         {
@@ -290,13 +293,17 @@ public partial class MainWindow
         }
     }
 
-    private async Task<CollisionRule> AskCollisionAsync(TransferPlan plan, TransferConflict conflict, CancellationToken ct)
+    private async Task<CollisionRule> AskCollisionAsync(TransferJob job, TransferConflict conflict, CancellationToken ct)
     {
         await _collisionDialog.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            return await Dispatcher.InvokeAsync(() => Dialogs.ChooseCollision(this, plan, conflict, ct),
+            if (job.CollisionChoices.Find(conflict) is { } remembered) return remembered;
+            var decision = await Dispatcher.InvokeAsync(() => Dialogs.ChooseCollision(this, job.Plan, conflict, ct),
                 System.Windows.Threading.DispatcherPriority.Normal, ct).Task.ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            if (decision.ApplyToBatch) job.CollisionChoices.Remember(conflict, decision.Rule);
+            return decision.Rule;
         }
         finally { _collisionDialog.Release(); }
     }

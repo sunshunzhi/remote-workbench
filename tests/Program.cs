@@ -63,6 +63,16 @@ var uploaded = await xfer.RunAsync(up, null, accessA, ignore, ct);
 Ensure(uploaded.Copied == 1 && uploaded.Failed == 0, "Local to SFTP: " + uploaded.Details);
 using var sfA = await transport.OpenFilesAsync(accessA, ct);
 var fsA = new FileSystem(sfA);
+await fsA.CreateDirectoryAsync("/drafts", ct);
+await PreviewChecks.NewTextFileAsync(fsA, "/drafts", ct);
+var racingDraft = TextFileEdit.CreateDraft(fsA, "/drafts/raced-at-rename.txt");
+try { await racingDraft.SaveAsync("my draft", ct); throw new Exception("Expected exclusive SFTP rename to fail"); }
+catch (EditConflictException)
+{
+    Ensure((await TextFileEdit.OpenAsync(fsA, "/drafts/raced-at-rename.txt", ct)).Text == "other writer" &&
+        !(await fsA.ListAsync("/drafts", ct)).Any(f => f.Name.EndsWith(".part")),
+        "A file created during the final SFTP rename survives and the draft can be compared");
+}
 var configPath = Path.Combine(lab, "web-01", "编辑.conf");
 File.WriteAllText(configPath, "name=旧\n");
 var editor = (await FilePreview.ReadAsync(fsA, (await fsA.FindAsync("/编辑.conf", ct))!, ct, allowEdit: true)).Editor!;

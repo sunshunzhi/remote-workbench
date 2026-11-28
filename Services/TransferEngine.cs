@@ -31,7 +31,19 @@ public sealed partial class TransferEngine(SshTransport transport)
             throw new IOException("提交任务后源文件已变化，请刷新后重新选择。");
 
         var work = new List<PlannedItem>();
-        await ScanAsync(source, current, [current.Name], work, pause, ct).ConfigureAwait(false);
+        var scanning = current.Directory && current.TransferSkipReason is null;
+        var discovered = 1;
+        var scanClock = Stopwatch.StartNew();
+        void EntryListed(string directory)
+        {
+            discovered++;
+            if (scanClock.ElapsedMilliseconds < 200) return;
+            progress.Report(new(0, "—", "—", directory, discovered));
+            scanClock.Restart();
+        }
+        if (scanning) progress.Report(new(0, "—", "—", current.Path, discovered));
+        await ScanAsync(source, current, [current.Name], work, pause, ct, scanning ? EntryListed : null).ConfigureAwait(false);
+        if (scanning) progress.Report(new(0, "—", "—", $"扫描完成 · 共 {discovered:N0} 项"));
         var total = work.Where(x => x.Entry.IsRegularFile).Sum(x => x.Entry.Size);
         var copied = 0;
         var skipped = 0;
@@ -191,13 +203,13 @@ public sealed partial class TransferEngine(SshTransport transport)
     }
 
     private static async Task ScanAsync(FileSystem source, FileEntry current, string[] parts,
-        List<PlannedItem> work, TransferPause pause, CancellationToken ct)
+        List<PlannedItem> work, TransferPause pause, CancellationToken ct, Action<string>? entryListed)
     {
         await pause.WaitAsync(ct).ConfigureAwait(false);
         IReadOnlyList<FileEntry> children = [];
         if (current.Directory && current.TransferSkipReason is null)
         {
-            try { children = await source.ListAsync(current.Path, ct).ConfigureAwait(false); }
+            try { children = await source.ListAsync(current.Path, ct, entryListed).ConfigureAwait(false); }
             catch (Exception ex) when (!ct.IsCancellationRequested && ex is (IOException or UnauthorizedAccessException or SshException)
                 && ex is not (SshConnectionException or SshOperationTimeoutException))
             {
@@ -207,7 +219,7 @@ public sealed partial class TransferEngine(SshTransport transport)
         }
         work.Add(new(current, parts));
         foreach (var child in children)
-            await ScanAsync(source, child, [.. parts, child.Name], work, pause, ct).ConfigureAwait(false);
+            await ScanAsync(source, child, [.. parts, child.Name], work, pause, ct, entryListed).ConfigureAwait(false);
     }
 
     private static async Task VerifySourceFileAsync(FileSystem source, FileEntry expected, CancellationToken ct)

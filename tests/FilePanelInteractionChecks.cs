@@ -105,18 +105,24 @@ internal static class FilePanelInteractionChecks
             LocalChecks.Check(Order().SequenceEqual(["c.txt", "b.txt", "a.txt"]), "Descending name order coexists with filtering");
             filter.Clear();
 
-            void Send(FilePanel from, string name)
+            void Send(FilePanel from, params string[] namesToSend)
             {
                 var list = (DataGrid)from.FindName("FileGrid");
-                list.SelectedItem = list.Items.OfType<FileEntry>().Single(f => f.Name == name);
+                list.SelectedItems.Clear();
+                foreach (var name in namesToSend)
+                    list.SelectedItems.Add(list.Items.OfType<FileEntry>().Single(f => f.Name == name));
                 ((Button)from.FindName("SendButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             }
-            async Task Decide(string choice)
+            async Task Decide(string choice, bool applyToBatch = false, bool waitForIdle = true)
             {
                 Window? dialog = null;
                 await Until(() => (dialog = window.OwnedWindows.Cast<Window>().SingleOrDefault(w => w.IsVisible && w.Title == "目标已存在同名项目")) != null);
                 var buttons = ((DockPanel)dialog!.Content).Children.OfType<StackPanel>().Single().Children.OfType<Button>();
+                var check = Visuals<CheckBox>(dialog).Single();
+                if (check.IsChecked == true) throw new InvalidOperationException("A new prompt must default to one item");
+                check.IsChecked = applyToBatch;
                 buttons.Single(button => Equals(button.Content, choice)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                if (!waitForIdle) return;
                 var queue = (DataGrid)window.FindName("QueueGrid");
                 await Until(() => !queue.Items.OfType<TransferJob>().Any(j => j.State is "传输中" or "等待"));
             }
@@ -158,9 +164,79 @@ internal static class FilePanelInteractionChecks
             }
             finally { historyWindow?.Close(); }
             await openHistory;
+            File.WriteAllText(original, "old A");
+            var bPath = Path.Combine(right.FullName, "b.txt");
+            File.WriteAllText(bPath, "old B");
+            Send(a, "a.txt", "b.txt");
+            await Decide("覆盖文件", applyToBatch: true);
+            LocalChecks.Check(File.ReadAllBytes(original).Length == lengths[0] && File.ReadAllBytes(bPath).Length == lengths[1],
+                "One explicit batch decision resolves both top-level file conflicts");
+            File.WriteAllText(original, "next batch");
+            Send(a, "a.txt");
+            await Decide("跳过");
+            LocalChecks.Check(File.ReadAllText(original) == "next batch", "A new transfer asks again after a batch overwrite");
+
+            var nestedLeft = left.CreateSubdirectory("folder/nested");
+            var nestedRight = right.CreateSubdirectory("folder/nested");
+            File.WriteAllText(Path.Combine(nestedLeft.FullName, "shared.txt"), "incoming");
+            File.WriteAllText(Path.Combine(nestedRight.FullName, "shared.txt"), "existing");
+            Send(a, "folder");
+            await Decide("合并目录", applyToBatch: true, waitForIdle: false);
+            await Decide("跳过");
+            LocalChecks.Check(File.ReadAllText(Path.Combine(nestedRight.FullName, "shared.txt")) == "existing",
+                "Remembering a directory merge still prompts for a nested file conflict");
+            await CheckNewTextActionAsync(window, b, right);
             window.Close();
         }
         finally { Environment.SetEnvironmentVariable("REMOTE_WORKBENCH_DATA", previous); }
+    }
+
+    private static async Task CheckNewTextActionAsync(Window owner, FilePanel panel, DirectoryInfo directory)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        async Task<Window> WaitForDialog(string title)
+        {
+            while (true)
+            {
+                var dialog = owner.OwnedWindows.Cast<Window>().FirstOrDefault(w => w.IsVisible && w.Title == title);
+                if (dialog is not null) return dialog;
+                await Task.Delay(10, timeout.Token);
+            }
+        }
+        void Click(Window dialog, string label) => Visuals<Button>(dialog).Single(b => Equals(b.Content, label))
+            .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        var command = typeof(FilePanel).GetMethod("NewTextFileAsync", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        foreach (var openExisting in new[] { true, false })
+        {
+            var run = owner.Dispatcher.InvokeAsync(() => (Task)command.Invoke(panel, null)!);
+            var naming = await WaitForDialog("新建文本文件");
+            Visuals<TextBox>(naming).Single().Text = "a.txt";
+            Click(naming, "确认");
+            var conflict = await WaitForDialog("文件名已存在");
+            Click(conflict, openExisting ? "打开现有文件" : "换个名称");
+            if (!openExisting)
+            {
+                naming = await WaitForDialog("新建文本文件");
+                Visuals<TextBox>(naming).Single().Text = "notes.txt";
+                Click(naming, "确认");
+            }
+            var editor = await WaitForDialog((openExisting ? "a.txt" : "notes.txt") + " · 编辑");
+            var content = (TextBox)editor.FindName("TextView");
+            if (openExisting)
+                LocalChecks.Check(content.Text == "next batch", "Naming an existing file can open its original content for editing");
+            else
+            {
+                content.Text = "笔记";
+                Click(editor, "保存");
+                while (content.IsReadOnly) await Task.Delay(10, timeout.Token);
+            }
+            editor.Close();
+            await (await run);
+        }
+        LocalChecks.Check(File.ReadAllText(Path.Combine(directory.FullName, "a.txt")) == "next batch" &&
+            File.ReadAllText(Path.Combine(directory.FullName, "notes.txt")) == "笔记" &&
+            ((DataGrid)panel.FindName("FileGrid")).Items.OfType<FileEntry>().Any(f => f.Name == "notes.txt"),
+            "Choosing a different name saves the new draft and refreshes the active file panel");
     }
 
     private static IEnumerable<T> Visuals<T>(DependencyObject parent) where T : DependencyObject

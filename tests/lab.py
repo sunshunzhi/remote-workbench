@@ -167,7 +167,7 @@ class Files(paramiko.SFTPServerInterface):
         try:
             if oldpath.endswith(".part") and newpath == "/reject-save.conf":
                 return paramiko.SFTP_PERMISSION_DENIED
-            if oldpath.endswith(".part") and newpath == "/concurrent/same.txt":
+            if oldpath.endswith(".part") and newpath in {"/concurrent/same.txt", "/drafts/raced-at-rename.txt"}:
                 self.local(newpath).write_bytes(b"other writer")
                 return paramiko.SFTP_FAILURE
             self.local(oldpath).rename(self.local(newpath))

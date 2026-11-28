@@ -139,6 +139,18 @@ public static class Dialogs
         return window.ShowDialog() == true ? input.Text : null;
     }
 
+    internal static bool? OpenExistingFile(Window owner, string path)
+    {
+        var (window, body, actions) = Frame(owner, "文件名已存在");
+        body.Children.Add(Message(path));
+        Cancel(actions);
+        bool? open = null;
+        AddButton(actions, "换个名称").Click += (_, _) => { open = false; window.DialogResult = true; };
+        AddButton(actions, "打开现有文件", true).Click += (_, _) => { open = true; window.DialogResult = true; };
+        window.ShowDialog();
+        return open;
+    }
+
     public static (string Secret, bool Remember)? Secret(Window owner, HostProfile host, bool offerRemember)
     {
         var (window, body, actions) = Frame(owner, "连接身份验证");
@@ -169,7 +181,7 @@ public static class Dialogs
         return dialog.ShowDialog() == true ? dialog.Result : null;
     }
 
-    public static CollisionRule ChooseCollision(Window owner, TransferPlan plan, TransferConflict conflict, CancellationToken ct)
+    public static (CollisionRule Rule, bool ApplyToBatch) ChooseCollision(Window owner, TransferPlan plan, TransferConflict conflict, CancellationToken ct)
     {
         var (window, body, actions) = Frame(owner, "目标已存在同名项目", 520);
         static string Describe(TransferEndpoint endpoint, FileEntry entry)
@@ -180,16 +192,26 @@ public static class Dialogs
         body.Children.Add(Message("传入项目　" + Describe(plan.Source, conflict.Source)));
         body.Children.Add(Message("现有项目　" + Describe(plan.Target, conflict.Target)));
         if (conflict.Source.Directory && conflict.CanReplace)
-            body.Children.Add(Message("合并目录后，其中的同名文件仍会逐个询问。"));
-        var result = CollisionRule.Skip;
-        var skip = AddButton(actions, "跳过");
-        skip.IsCancel = true;
-        skip.Click += (_, _) => window.DialogResult = false;
+            body.Children.Add(Message("合并只处理目录本身，里面的同名文件可单独选择。"));
+        var remember = new CheckBox
+        {
+            Content = conflict.Source.Directory ? "应用到本批次其余同名目录" : "应用到本批次其余同名文件",
+            Margin = new Thickness(0, 4, 0, 0)
+        };
+        if (conflict.CanReplace) body.Children.Add(remember);
+        var result = (CollisionRule.Skip, false);
+        Button Choice(string label, CollisionRule rule, bool primary = false)
+        {
+            var button = AddButton(actions, label, primary);
+            button.Click += (_, _) => { result = (rule, remember.IsChecked == true); window.DialogResult = true; };
+            return button;
+        }
+        var skip = Choice("跳过", CollisionRule.Skip);
         window.Loaded += (_, _) => skip.Focus();
-        AddButton(actions, "保留两份").Click += (_, _) => { result = CollisionRule.KeepBoth; window.DialogResult = true; };
+        window.PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { e.Handled = true; window.Close(); } };
+        Choice("保留两份", CollisionRule.KeepBoth);
         if (conflict.CanReplace)
-            AddButton(actions, conflict.Source.Directory ? "合并目录" : "覆盖文件", true).Click += (_, _) =>
-            { result = CollisionRule.Replace; window.DialogResult = true; };
+            Choice(conflict.Source.Directory ? "合并目录" : "覆盖文件", CollisionRule.Replace, true);
         using var registration = ct.Register(() => window.Dispatcher.InvokeAsync(() => { if (window.IsVisible) window.Close(); }));
         ct.ThrowIfCancellationRequested();
         window.ShowDialog();

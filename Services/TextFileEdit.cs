@@ -12,20 +12,24 @@ public sealed class TextFileEdit
     private readonly string _path;
     private readonly Encoding _encoding;
     private readonly int _bom;
-    private byte[] _original;
+    private byte[]? _original;
+    internal bool IsNew => _original is null;
     public string Text { get; private set; }
     internal string EncodingName => _encoding.WebName.ToUpperInvariant();
 
-    private TextFileEdit(FileSystem files, string path, byte[] original)
+    private TextFileEdit(FileSystem files, string path, byte[]? original)
     {
         _files = files;
         _path = path;
         _original = original;
-        (_encoding, _bom, _) = FilePreview.TextEncoding(original);
-        try { Text = _encoding.GetString(original, _bom, original.Length - _bom); }
+        var contents = original ?? [];
+        (_encoding, _bom, _) = FilePreview.TextEncoding(contents);
+        try { Text = _encoding.GetString(contents, _bom, contents.Length - _bom); }
         catch (DecoderFallbackException) { throw new IOException("此文件使用了不支持的文本编码。"); }
         FilePreview.ValidateText(Text);
     }
+
+    public static TextFileEdit CreateDraft(FileSystem files, string path) => new(files, path, null);
 
     public static async Task<TextFileEdit> OpenAsync(FileSystem files, string path, CancellationToken ct)
     {
@@ -54,7 +58,7 @@ public sealed class TextFileEdit
         try
         {
             var updated = Encode(ref text, limitSize: true);
-            var warning = await _files.ReplaceEditedTextAsync(_path, _original, updated, ct);
+            var warning = await _files.SaveEditedTextAsync(_path, _original, updated, ct);
             _original = updated;
             Text = text;
             return warning;

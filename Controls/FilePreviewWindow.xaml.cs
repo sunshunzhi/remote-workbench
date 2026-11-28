@@ -18,12 +18,13 @@ public partial class FilePreviewWindow : Window
     private string _baseline = "";
     public bool WasSaved { get; private set; }
 
-    public FilePreviewWindow(Window owner, FilePlace place, FileEntry file)
+    public FilePreviewWindow(Window owner, FilePlace place, FileEntry file, bool createNew = false)
     {
         InitializeComponent();
         Owner = owner;
         _place = place;
         _file = file;
+        if (createNew) _edit = TextFileEdit.CreateDraft(place.Files, file.Path);
         FileName.Text = file.Name;
         Title = file.Name;
         Location.Text = place.Label + " · " + file.Path;
@@ -38,7 +39,9 @@ public partial class FilePreviewWindow : Window
         _reading = reading;
         try
         {
-            var result = await Task.Run(() => FilePreview.ReadAsync(_place.Files, _file, reading.Token, allowEdit: true), reading.Token);
+            var result = _edit is { IsNew: true } draft
+                ? new FilePreview("新文件 · UTF-8 · Ctrl+S 创建", draft.Text, Editor: draft)
+                : await Task.Run(() => FilePreview.ReadAsync(_place.Files, _file, reading.Token, allowEdit: true), reading.Token);
             if (_closed) return;
             reading.Token.ThrowIfCancellationRequested();
             Details.Text = result.Description;
@@ -57,7 +60,7 @@ public partial class FilePreviewWindow : Window
                     TextView.IsReadOnly = false;
                     SaveButton.Visibility = Visibility.Visible;
                     DraftButton.Visibility = Visibility.Visible;
-                    SaveButton.IsEnabled = false;
+                    SaveButton.IsEnabled = editor.IsNew;
                     Title = _file.Name + " · 编辑";
                 }
                 else Details.Text += " · 只读";
@@ -88,9 +91,10 @@ public partial class FilePreviewWindow : Window
     {
         if (_edit is null || _saving) return;
         var dirty = TextView.Text != _baseline;
-        SaveButton.IsEnabled = dirty;
+        SaveButton.IsEnabled = dirty || _edit.IsNew;
         Title = (dirty ? "* " : "") + _file.Name + " · 编辑";
-        Details.Text = dirty ? "有未保存的修改 · Ctrl+S 保存" : "没有未保存的修改";
+        Details.Text = _edit.IsNew ? "新文件 · UTF-8 · Ctrl+S 创建" :
+            dirty ? "有未保存的修改 · Ctrl+S 保存" : "没有未保存的修改";
     }
 
     private async void SaveClick(object sender, RoutedEventArgs args) => await SaveAsync();
@@ -106,7 +110,7 @@ public partial class FilePreviewWindow : Window
         try
         {
             string? warning = null;
-            if (text != _baseline)
+            if (edit.IsNew || text != _baseline)
             {
                 using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
                 warning = await Task.Run(() => edit.SaveAsync(text, timeout.Token));

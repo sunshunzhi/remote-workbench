@@ -131,6 +131,11 @@ public partial class MainWindow
     {
         var selected = jobs.Where(job => _jobs.Contains(job) && TransferStates.CanRetry(job)).ToList();
         if (selected.Count == 0) { Status("请选择需要重试的任务。"); return; }
+        foreach (var batch in selected.GroupBy(job => job.CollisionChoices).ToList())
+        {
+            var choices = new BatchCollisionChoices();
+            foreach (var job in batch) job.CollisionChoices = choices;
+        }
         var queued = QueueJobs(selected);
         if (queued == 0) return;
         if (queued == selected.Count) Status($"已提交 {queued} 项任务重试。");

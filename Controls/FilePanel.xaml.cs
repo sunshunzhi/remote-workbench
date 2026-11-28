@@ -237,30 +237,23 @@ public partial class FilePanel : UserControl
         }
     }
 
-    private void FileShortcut(object sender, KeyEventArgs args)
+    private async void FileShortcut(object sender, KeyEventArgs args)
     {
         if (args.Key is Key.Space or Key.F4 && Keyboard.Modifiers == ModifierKeys.None &&
             FileGrid.SelectedItems.Count == 1 && FileGrid.SelectedItem is FileEntry { Directory: false, Link: false, Special: false } file &&
             _place is { } place)
         {
             args.Handled = true;
-            if (!args.IsRepeat) OpenFileEditor(place, file);
+            if (!args.IsRepeat) await OpenFileEditorAsync(place, file);
             return;
         }
-        if (Keyboard.Modifiers != ModifierKeys.Control || args.Key is not (Key.C or Key.V or Key.F)) return;
+        if (Keyboard.Modifiers != ModifierKeys.Control || args.Key is not (Key.C or Key.V or Key.F or Key.N)) return;
         args.Handled = true;
         if (args.IsRepeat) return;
         if (args.Key == Key.C) CopySelection();
         else if (args.Key == Key.F) OpenNameFilter();
+        else if (args.Key == Key.N) await NewTextFileAsync();
         else PasteRequested?.Invoke(this);
-    }
-
-    private async void OpenFileEditor(FilePlace place, FileEntry file)
-    {
-        if (_place != place || Window.GetWindow(this) is not { } owner) return;
-        var preview = new FilePreviewWindow(owner, place, file);
-        preview.ShowDialog();
-        if (preview.WasSaved && _place == place) await RefreshIfIdleAsync();
     }
 
     private void PasteFilesClick(object sender, RoutedEventArgs args) => PasteRequested?.Invoke(this);
@@ -338,7 +331,7 @@ public partial class FilePanel : UserControl
         var selected = SelectedEntries();
         var menu = Dialogs.Menu(target, placement);
         if (selected is [ { Directory: false, Link: false, Special: false } file ])
-            Dialogs.AddMenu(menu, "编辑", () => OpenFileEditor(place, file), shortcut: "F4");
+            Dialogs.AddMenu(menu, "编辑", () => OpenFileEditorAsync(place, file), shortcut: "F4");
         Dialogs.AddMenu(menu, _leftPane ? "传输到右栏" : "传输到左栏", () =>
         {
             if (_activeTab == tab && _place == place && _path == directory)
@@ -377,6 +370,7 @@ public partial class FilePanel : UserControl
                 if (dialog.ShowDialog(Window.GetWindow(this)) == true) await NavigateAsync(dialog.FolderName);
             });
         Dialogs.Divider(menu);
+        Dialogs.AddMenu(menu, "新建文本文件…", NewTextFileAsync, shortcut: "Ctrl+N");
         Dialogs.AddMenu(menu, "新建文件夹…", NewDirectoryAsync);
         Dialogs.AddMenu(menu, "重命名…", () => RenameAsync(false));
         Dialogs.AddMenu(menu, "移动…", () => RenameAsync(true));
